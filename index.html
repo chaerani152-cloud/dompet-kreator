@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dompet Kreator — Bayaran USDC Jadi Target Rupiah</title>
+<meta name="description" content="Lihat isi wallet Solana dalam rupiah, pantau target kreator, dan buat quote tarif USDC untuk brand. Read-only, tanpa connect wallet.">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="hero">
+  <div class="wrap">
+    <p class="badge">🦎 Data harga oleh CoinGecko · Jaringan Solana · Read-only</p>
+    <h1>Dompet Kreator</h1>
+    <p class="sub">Bayaran kontenmu masuk USDC/SOL, tapi targetmu rupiah: HP baru, ring light, modal konten.
+    Tempel alamat wallet Solana — <b>tanpa connect, tanpa tanda tangan</b> — dan lihat nilainya dalam rupiah + seberapa dekat ke targetmu.</p>
+    <form id="wallet-form" class="wallet-form">
+      <input id="wallet-input" type="text" inputmode="text" autocomplete="off" spellcheck="false"
+        placeholder="Tempel alamat wallet Solana (publik)…" aria-label="Alamat wallet Solana">
+      <button type="submit" class="btn primary">Lihat Dompetku</button>
+      <button type="button" id="demo-btn" class="btn ghost">Coba Data Contoh</button>
+    </form>
+    <p id="status" class="status" role="status"></p>
+    <details class="key-box">
+      <summary>Punya API key CoinGecko Analyst (hackathon)? Tempel di sini (tersimpan hanya di browser ini)</summary>
+      <div class="key-row">
+        <input id="api-key" type="password" placeholder="x-cg-pro-api-key…" autocomplete="off">
+        <button type="button" id="save-key" class="btn small">Simpan Key</button>
+        <button type="button" id="clear-key" class="btn small ghost">Hapus</button>
+      </div>
+      <p class="hint">Dengan key: saldo token wallet diambil dari endpoint CoinGecko <code>/onchain/wallets/{address}/balances</code>.
+      Tanpa key: harga dari API publik CoinGecko + saldo SOL dari RPC publik Solana. Key tidak pernah dikirim ke server kami (tidak ada server).</p>
+    </details>
+  </div>
+</header>
+
+<main class="wrap">
+  <section id="summary" class="card hidden" aria-live="polite">
+    <div class="summary-grid">
+      <div>
+        <p class="label">Total dompet <span id="data-label" class="pill"></span></p>
+        <p class="big" id="total-idr">Rp0</p>
+        <p class="muted" id="total-usd">$0.00</p>
+        <p id="delta-24h" class="delta"></p>
+      </div>
+      <div>
+        <p class="label">Uang aman vs naik-turun</p>
+        <div class="split-bar" aria-hidden="true"><div id="stable-bar"></div></div>
+        <p class="muted" id="split-text"></p>
+        <p class="note" id="health-note"></p>
+      </div>
+      <div class="donut-wrap">
+        <svg id="donut" viewBox="0 0 120 120" role="img" aria-label="Komposisi dompet"></svg>
+        <ul id="legend" class="legend"></ul>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Aset</th><th>Jumlah</th><th>Harga</th><th>Nilai</th><th>24 jam</th><th>Porsi</th></tr></thead>
+        <tbody id="holdings-body"></tbody>
+      </table>
+    </div>
+    <div class="row-actions">
+      <button id="snapshot-btn" class="btn small">📸 Simpan Snapshot Hari Ini</button>
+      <button id="export-csv" class="btn small ghost">Unduh CSV</button>
+      <button id="share-btn" class="btn small ghost">Salin Teks Buat Posting</button>
+    </div>
+    <div id="history-box" class="hidden">
+      <h3>Perjalanan targetmu</h3>
+      <svg id="history-chart" viewBox="0 0 600 160" preserveAspectRatio="none" role="img" aria-label="Grafik snapshot"></svg>
+      <p class="muted" id="history-text"></p>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>🎯 Target Kreator</h2>
+    <p class="muted">Pilih target, lihat progres dari total dompet di atas. Preset harga peralatan konten — ubah sesukamu.</p>
+    <div class="goals" id="goals"></div>
+    <form id="custom-goal" class="inline-form">
+      <input id="goal-name" placeholder="Nama target (mis. Kamera mirrorless)" maxlength="40">
+      <input id="goal-amount" type="number" min="10000" step="10000" placeholder="Target (Rp)">
+      <button class="btn small" type="submit">Tambah Target</button>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2>💬 Quote Tarif ke Brand (Rupiah → USDC)</h2>
+    <p class="muted">Brand luar negeri mau bayar USDC? Masukkan tarif rupiahmu, dapat angka USDC + teks invoice siap tempel ke WhatsApp.</p>
+    <div class="quote-grid">
+      <label>Nama / username<input id="q-nama" placeholder="@username kamu"></label>
+      <label>Layanan<input id="q-layanan" placeholder="1 video UGC review 60 detik"></label>
+      <label>Tarif (Rp)<input id="q-tarif" type="number" min="0" step="5000" value="500000"></label>
+      <label>Buffer kurs (%)<input id="q-buffer" type="number" min="0" max="20" step="0.5" value="1"></label>
+    </div>
+    <p class="big-sm" id="quote-result">—</p>
+    <p class="muted" id="quote-rate"></p>
+    <textarea id="invoice" rows="6" readonly></textarea>
+    <button id="copy-invoice" class="btn small">Salin Invoice</button>
+  </section>
+
+  <section class="card">
+    <h2>Cara kerja &amp; keamanan</h2>
+    <ul class="plain">
+      <li>🔒 <b>Read-only.</b> Hanya alamat publik. Tidak ada connect wallet, tidak ada tanda tangan, tidak ada seed phrase — jangan pernah berikan itu ke siapa pun.</li>
+      <li>🦎 Harga SOL/USDC dalam IDR+USD dari <b>CoinGecko API</b> (<code>/simple/price</code>); dengan key Analyst, saldo token dari <code>/onchain/wallets/…/balances</code> (Solana).</li>
+      <li>◎ Tanpa key, saldo SOL dibaca dari RPC publik Solana (<code>getBalance</code>). Token lain butuh key Analyst atau mode contoh.</li>
+      <li>🧪 Mode <b>Data Contoh</b> selalu berlabel jelas — bukan saldo asli, bukan hasil palsu.</li>
+      <li>⚠️ Bukan nasihat keuangan. Kurs bergerak; konfirmasi ulang sebelum transaksi apa pun.</li>
+    </ul>
+  </section>
+</main>
+<footer class="wrap muted">
+  <p>Dompet Kreator — dibuat untuk Long Tail: CoinGecko API Hackathon on Solana (Superteam Earn), track Consumer Apps.
+  Data provided by <a href="https://www.coingecko.com" rel="noopener">CoinGecko</a>.</p>
+</footer>
+<script src="logic.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

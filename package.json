@@ -1,0 +1,11 @@
+{
+  "name": "dompet-kreator",
+  "version": "1.0.0",
+  "description": "Read-only Solana wallet companion for Indonesian creators: USDC earnings in rupiah, creator goals, rate-card quotes. CoinGecko API x Solana.",
+  "private": true,
+  "scripts": {
+    "start": "python3 -m http.server 8000",
+    "test": "node --test tests/logic.test.js"
+  },
+  "license": "MIT"
+}
