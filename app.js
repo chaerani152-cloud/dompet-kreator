@@ -63,15 +63,38 @@ async function fetchWalletBalancesCG(address) {
   }));
 }
 // --- Solana RPC publik: saldo SOL saja (tanpa key) ---
+// Endpoint resmi sering HTTP 403 dari sebagian jaringan/browser, jadi coba
+// beberapa RPC publik tanpa key secara berurutan sampai satu berhasil.
+const SOLANA_RPCS = [
+  "https://solana-rpc.publicnode.com",
+  "https://public-solana-mainnet.rpcnode.dev",
+  "https://public.rpc.solanavibestation.com",
+  "https://rpc.magicblock.app/mainnet",
+  "https://api.mainnet-beta.solana.com",
+];
 async function fetchSolBalance(address) {
-  const res = await fetch("https://api.mainnet-beta.solana.com", {
-    method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "getBalance", params: [address] }),
-  });
-  if (!res.ok) throw new Error(`Solana RPC: HTTP ${res.status}`);
-  const j = await res.json();
-  if (j.error) throw new Error("Solana RPC: " + j.error.message);
-  return j.result.value / 1e9;
+  const errors = [];
+  for (const rpc of SOLANA_RPCS) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 8000);
+    try {
+      const res = await fetch(rpc, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "getBalance", params: [address] }),
+        signal: ctrl.signal,
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const j = await res.json();
+      if (j.error) throw new Error(j.error.message || "RPC error");
+      if (!j.result || typeof j.result.value !== "number") throw new Error("respons tidak valid");
+      return j.result.value / 1e9;
+    } catch (e) {
+      errors.push(`${new URL(rpc).hostname}: ${e.name === "AbortError" ? "timeout" : e.message}`);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  throw new Error("Solana RPC semua gagal (" + errors.join("; ") + ")");
 }
 
 async function loadWallet(address) {
